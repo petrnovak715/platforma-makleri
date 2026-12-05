@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Design tokeny – jediné místo, kde se mění barvy, písmo a zaoblení */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #fafaf9;
+  --color-surface: #ffffff;
+  --color-ink: #1c1917;
+  --color-muted: #78716c;
+  --color-line: #e7e5e4;
+
+  --color-accent: #0f766e;
+  --color-accent-hover: #115e59;
+  --color-accent-soft: #ccfbf1;
+
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-danger: #b91c1c;
+  --color-visual: #7c3aed; /* štítek „Vizualizace“ – jen pro AI staging a generovaná videa */
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #0c0a09;
+    --color-surface: #1c1917;
+    --color-ink: #f5f5f4;
+    --color-muted: #a8a29e;
+    --color-line: #292524;
+    --color-accent: #2dd4bf;
+    --color-accent-hover: #5eead4;
+    --color-accent-soft: #134e4a;
+  }
+}
+
+html {
+  font-feature-settings: "tnum" 1;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
