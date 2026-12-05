@@ -6,12 +6,16 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge, Button, ButtonLink, Card, ComingSoon } from "@/components/ui";
 import { MediaUploader } from "@/components/media-uploader";
 import { MediaGallery, type GalleryItem } from "@/components/media-gallery";
+import { PhotoEnhancer, type EnhancedOutput } from "@/components/photo-enhancer";
+import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
 import { ConfirmForm } from "@/components/confirm-form";
 import {
   PROPERTY_STATUSES, PROPERTY_TYPES, addressLine, formatBytes, formatDate, formatPrice,
   type PropertyStatus, type PropertyType,
 } from "@/lib/format";
 import { archiveProperty, deleteProperty } from "../actions";
+
+export const maxDuration = 60;
 
 export default async function PropertyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,7 +35,22 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     .eq("property_id", id)
     .order("created_at", { ascending: false });
 
-  const paths = (media ?? []).map((m) => m.storage_path);
+  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }] = await Promise.all([
+    supabase
+      .from("outputs")
+      .select("id, storage_path, source_asset_ids, created_at")
+      .eq("property_id", id)
+      .eq("kind", "edited_photo")
+      .order("created_at", { ascending: false }),
+    supabase.from("jobs").select("id, input").eq("property_id", id).eq("type", "photo_enhance").eq("status", "running"),
+    supabase.from("org_credit_balance").select("balance").eq("org_id", p.org_id).maybeSingle(),
+    supabase.from("pricing_rules").select("credits").eq("action", "photo_enhance").maybeSingle(),
+  ]);
+
+  const paths = [
+    ...(media ?? []).map((m) => m.storage_path as string),
+    ...(outs ?? []).map((o) => o.storage_path as string).filter(Boolean),
+  ];
   const signed = paths.length ? (await supabase.storage.from("media").createSignedUrls(paths, 3600)).data ?? [] : [];
   const urlByPath = new Map(signed.map((s) => [s.path, s.signedUrl]));
 
@@ -42,7 +61,22 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     size_bytes: m.size_bytes,
     url: urlByPath.get(m.storage_path) ?? null,
   }));
-  const photos = items.filter((i) => i.kind === "photo").length;
+  const photoItems = items.filter((i) => i.kind === "photo");
+  const photos = photoItems.length;
+  const urlById = new Map(photoItems.map((i) => [i.id, i.url]));
+  const nameById = new Map(photoItems.map((i) => [i.id, i.file_name]));
+  const enhanced: EnhancedOutput[] = (outs ?? []).map((o) => {
+    const sourceId = ((o.source_asset_ids as string[] | null) ?? [])[0] ?? null;
+    const base = (sourceId && nameById.get(sourceId)) || "foto";
+    return {
+      id: o.id,
+      sourceId,
+      url: urlByPath.get(o.storage_path) ?? null,
+      beforeUrl: sourceId ? urlById.get(sourceId) ?? null : null,
+      fileName: base.replace(/\.[^.]+$/, "") + "-upraveno.jpg",
+    };
+  });
+  const runningJobs = (jobs ?? []).map((j) => ({ id: j.id as string, mediaId: (j.input as { media_id: string }).media_id }));
   const videos = items.filter((i) => i.kind === "video").length;
   const totalSize = items.reduce((s, i) => s + Number(i.size_bytes), 0);
 
@@ -105,9 +139,21 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
             {items.length > 0 && <div className="mt-6"><MediaGallery items={items} propertyId={id} coverId={p.cover_media_id} /></div>}
           </Card>
 
+          <Card>
+            <PhotoEnhancer
+              propertyId={id}
+              photos={photoItems.map((i) => ({ id: i.id, file_name: i.file_name, url: i.url }))}
+              outputs={enhanced}
+              runningJobs={runningJobs}
+              balance={bal?.balance ?? 0}
+              price={rule?.credits ?? 1}
+              configured={autoenhanceConfigured()}
+              devMode={autoenhanceDevMode()}
+            />
+          </Card>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <ComingSoon title="Půdorys" stage={2} description="2D a 3D půdorys ze skenu LiDAR nebo z videa, s editorem a exportem do PDF." />
-            <ComingSoon title="AI úprava fotek" stage={3} description="Světlo, barvy a perspektiva připravené pro inzerci, s porovnáním před a po." />
             <ComingSoon title="Virtual staging" stage={3} description="Vybavení prázdných místností, vždy viditelně označené jako vizualizace." />
             <ComingSoon title="Video z fotografií" stage={4} description="Reklamní video s logem kanceláře a vašimi kontakty." />
           </div>

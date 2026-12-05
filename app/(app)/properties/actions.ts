@@ -87,8 +87,10 @@ export async function deleteProperty(id: string) {
 
   // Nejdřív soubory v úložišti, pak záznam (média se smažou kaskádou).
   const { data: media } = await supabase.from("media_assets").select("storage_path").eq("property_id", id);
-  if (media?.length) {
-    await supabase.storage.from("media").remove(media.map((m) => m.storage_path));
+  const { data: outs } = await supabase.from("outputs").select("storage_path").eq("property_id", id);
+  const paths = [...(media ?? []), ...(outs ?? [])].map((m) => m.storage_path).filter((p): p is string => Boolean(p));
+  if (paths.length) {
+    await supabase.storage.from("media").remove(paths);
   }
   const { error } = await supabase.from("properties").delete().eq("id", id);
   if (error) throw new Error("Nemovitost se nepodařilo smazat.");

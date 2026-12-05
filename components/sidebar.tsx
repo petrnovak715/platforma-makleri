@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
 import {
-  Building2, Camera, Clapperboard, LayoutDashboard, LayoutGrid, LogOut, Menu, Settings, Sofa, Users, X,
+  Building2, Clapperboard, LayoutDashboard, LayoutGrid, LogOut, Menu, Settings, Sofa, Users, X,
 } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
 
@@ -17,7 +17,6 @@ const main = [
 // Moduly dalších etap – v menu viditelné, ale jasně označené a neklikací.
 const upcoming = [
   { label: "Půdorysy", icon: LayoutGrid, stage: 2 },
-  { label: "AI fotografie", icon: Camera, stage: 3 },
   { label: "Virtual staging", icon: Sofa, stage: 3 },
   { label: "Videa", icon: Clapperboard, stage: 4 },
   { label: "Fotografové", icon: Users, stage: 5 },
