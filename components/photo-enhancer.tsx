@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Download, Loader2, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { Check, Download, Loader2, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
-import { checkEnhance, deleteOutput, startEnhance } from "@/app/(app)/properties/enhance-actions";
+import {
+  checkEnhance, deleteOutput, resetAdjustment, startEnhance, type Adjustments,
+} from "@/app/(app)/properties/enhance-actions";
+import { PhotoTuner } from "@/components/photo-tuner";
 
 export interface EnhancePhoto {
   id: string;
@@ -17,11 +20,15 @@ export interface EnhancedOutput {
   sourceId: string | null;
   url: string | null;
   beforeUrl: string | null;
+  /** Čistý výsledek AI (podklad pro doladění) */
+  baseUrl: string | null;
+  adjustments: Adjustments | null;
   fileName: string;
 }
 
 export function PhotoEnhancer({
   propertyId,
+  orgId,
   photos,
   outputs,
   runningJobs,
@@ -31,6 +38,7 @@ export function PhotoEnhancer({
   devMode,
 }: {
   propertyId: string;
+  orgId: string;
   photos: EnhancePhoto[];
   outputs: EnhancedOutput[];
   runningJobs: { id: string; mediaId: string }[];
@@ -44,6 +52,7 @@ export function PhotoEnhancer({
   const [starting, setStarting] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const [tuning, setTuning] = useState<EnhancedOutput | null>(null);
 
   useEffect(() => setRunning(runningJobs), [runningJobs]);
 
@@ -172,8 +181,30 @@ export function PhotoEnhancer({
               <div key={o.id}>
                 <BeforeAfter before={o.beforeUrl} after={o.url} />
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <Badge tone="accent">Upraveno AI</Badge>
+                  <Badge tone="accent">{o.adjustments ? "Upraveno AI · doladěno" : "Upraveno AI"}</Badge>
                   <div className="flex gap-1">
+                    {o.baseUrl && (
+                      <button
+                        onClick={() => setTuning(o)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-ink hover:bg-line/60"
+                        title="Doladit jas, barvy a narovnání"
+                      >
+                        <SlidersHorizontal className="size-4" /> Doladit
+                      </button>
+                    )}
+                    {o.adjustments && (
+                      <button
+                        onClick={() => {
+                          if (confirm("Vrátit fotku na verzi z AI úpravy bez doladění?")) {
+                            startTransition(() => resetAdjustment(o.id, propertyId));
+                          }
+                        }}
+                        className="rounded-md p-1.5 text-muted hover:bg-line/60 hover:text-ink"
+                        title="Zpět na verzi z AI"
+                      >
+                        <RotateCcw className="size-4" />
+                      </button>
+                    )}
                     {o.url && (
                       <a
                         href={`${o.url}&download=${encodeURIComponent(o.fileName)}`}
@@ -200,6 +231,22 @@ export function PhotoEnhancer({
             ))}
           </div>
         </div>
+      )}
+      {tuning?.baseUrl && (
+        <PhotoTuner
+          key={tuning.id}
+          outputId={tuning.id}
+          propertyId={propertyId}
+          orgId={orgId}
+          baseUrl={tuning.baseUrl}
+          initial={tuning.adjustments}
+          fileName={tuning.fileName}
+          onClose={() => setTuning(null)}
+          onSaved={() => {
+            setTuning(null);
+            startTransition(() => router.refresh());
+          }}
+        />
       )}
     </div>
   );

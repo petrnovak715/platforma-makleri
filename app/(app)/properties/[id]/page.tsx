@@ -39,7 +39,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
   const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }] = await Promise.all([
     supabase
       .from("outputs")
-      .select("id, storage_path, source_asset_ids, created_at")
+      .select("id, storage_path, base_storage_path, adjustments, source_asset_ids, created_at")
       .eq("property_id", id)
       .eq("kind", "edited_photo")
       .order("created_at", { ascending: false }),
@@ -55,7 +55,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
 
   const paths = [
     ...(media ?? []).map((m) => m.storage_path as string),
-    ...(outs ?? []).map((o) => o.storage_path as string).filter(Boolean),
+    ...(outs ?? []).flatMap((o) => [o.storage_path as string, o.base_storage_path as string | null]).filter((x): x is string => Boolean(x)),
   ];
   const signed = paths.length ? (await supabase.storage.from("media").createSignedUrls(paths, 3600)).data ?? [] : [];
   const urlByPath = new Map(signed.map((s) => [s.path, s.signedUrl]));
@@ -79,6 +79,8 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       sourceId,
       url: urlByPath.get(o.storage_path) ?? null,
       beforeUrl: sourceId ? urlById.get(sourceId) ?? null : null,
+      baseUrl: urlByPath.get(o.base_storage_path ?? o.storage_path) ?? null,
+      adjustments: o.adjustments ?? null,
       fileName: base.replace(/\.[^.]+$/, "") + "-upraveno.jpg",
     };
   });
@@ -163,6 +165,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
           <Card>
             <PhotoEnhancer
               propertyId={id}
+              orgId={p.org_id}
               photos={photoItems.map((i) => ({ id: i.id, file_name: i.file_name, url: i.url }))}
               outputs={enhanced}
               runningJobs={runningJobs}

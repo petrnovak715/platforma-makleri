@@ -101,8 +101,45 @@ export async function checkEnhance(jobId: string): Promise<CheckResult> {
 export async function deleteOutput(outputId: string, propertyId: string) {
   await requireSession();
   const supabase = await createClient();
-  const { data: out } = await supabase.from("outputs").select("storage_path").eq("id", outputId).maybeSingle();
-  if (out?.storage_path) await supabase.storage.from("media").remove([out.storage_path]);
+  const { data: out } = await supabase.from("outputs").select("storage_path, base_storage_path").eq("id", outputId).maybeSingle();
+  const paths = [out?.storage_path, out?.base_storage_path].filter((p): p is string => Boolean(p));
+  if (paths.length) await supabase.storage.from("media").remove([...new Set(paths)]);
   await supabase.from("outputs").delete().eq("id", outputId);
+  revalidatePath(`/properties/${propertyId}`);
+}
+
+export interface Adjustments {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  warmth: number;
+  rotate: number;
+}
+
+/** Uloží ručně doladěnou verzi, kterou prohlížeč právě nahrál do úložiště. */
+export async function saveAdjustment(
+  outputId: string,
+  propertyId: string,
+  path: string,
+  adj: Adjustments,
+): Promise<{ error?: string }> {
+  await requireSession();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_output_adjustment", { p_output: outputId, p_path: path, p_adj: adj });
+  if (error) {
+    await supabase.storage.from("media").remove([path]);
+    return { error: "Úpravu se nepodařilo uložit." };
+  }
+  if (data) await supabase.storage.from("media").remove([data as string]);
+  revalidatePath(`/properties/${propertyId}`);
+  return {};
+}
+
+/** Vrátí fotku na čistý výsledek AI úpravy. */
+export async function resetAdjustment(outputId: string, propertyId: string) {
+  await requireSession();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("reset_output_adjustment", { p_output: outputId });
+  if (data) await supabase.storage.from("media").remove([data as string]);
   revalidatePath(`/properties/${propertyId}`);
 }
