@@ -7,6 +7,7 @@ import { Badge, Button, ButtonLink, Card, ComingSoon } from "@/components/ui";
 import { MediaUploader } from "@/components/media-uploader";
 import { MediaGallery, type GalleryItem } from "@/components/media-gallery";
 import { PhotoEnhancer, type EnhancedOutput } from "@/components/photo-enhancer";
+import { ShareManager, type ShareItem, type ShareRow } from "@/components/share-manager";
 import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
 import { ConfirmForm } from "@/components/confirm-form";
 import {
@@ -35,7 +36,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     .eq("property_id", id)
     .order("created_at", { ascending: false });
 
-  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }] = await Promise.all([
+  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }] = await Promise.all([
     supabase
       .from("outputs")
       .select("id, storage_path, source_asset_ids, created_at")
@@ -45,6 +46,11 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     supabase.from("jobs").select("id, input").eq("property_id", id).eq("type", "photo_enhance").eq("status", "running"),
     supabase.from("org_credit_balance").select("balance").eq("org_id", p.org_id).maybeSingle(),
     supabase.from("pricing_rules").select("credits").eq("action", "photo_enhance").maybeSingle(),
+    supabase
+      .from("shares")
+      .select("id, token, expires_at, revoked_at, view_count, media_ids, output_ids, created_at")
+      .eq("property_id", id)
+      .order("created_at", { ascending: false }),
   ]);
 
   const paths = [
@@ -76,6 +82,21 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       fileName: base.replace(/\.[^.]+$/, "") + "-upraveno.jpg",
     };
   });
+  const shareItems: ShareItem[] = [
+    ...enhanced.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.fileName, isVideo: false, enhanced: true })),
+    ...items
+      .filter((i) => i.kind === "photo" || i.kind === "video")
+      .map((i) => ({ id: i.id, kind: "media" as const, url: i.url, label: i.file_name, isVideo: i.kind === "video", enhanced: false })),
+  ];
+  const shares: ShareRow[] = (shareRows ?? []).map((r) => ({
+    id: r.id,
+    token: r.token,
+    expiresAt: r.expires_at,
+    revoked: Boolean(r.revoked_at),
+    views: r.view_count,
+    count: (r.media_ids?.length ?? 0) + (r.output_ids?.length ?? 0),
+    createdAt: r.created_at,
+  }));
   const runningJobs = (jobs ?? []).map((j) => ({ id: j.id as string, mediaId: (j.input as { media_id: string }).media_id }));
   const videos = items.filter((i) => i.kind === "video").length;
   const totalSize = items.reduce((s, i) => s + Number(i.size_bytes), 0);
@@ -177,7 +198,9 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
               <p className="whitespace-pre-line text-sm text-muted">{p.description}</p>
             </Card>
           )}
-          <ComingSoon title="Sdílení s klientem" stage={1} description="Odkaz s omezenou platností, přes který klient uvidí vybrané fotky a výstupy." />
+          <Card>
+            <ShareManager propertyId={id} items={shareItems} shares={shares} />
+          </Card>
         </div>
       </div>
     </>
