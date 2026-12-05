@@ -26,12 +26,14 @@ async function errorText(res: Response) {
 }
 
 /** Založí obrázek u Autoenhance, nahraje data a vrátí jeho ID. Zpracování se spustí samo po nahrání. */
-export async function createAndUpload(imageName: string, bytes: ArrayBuffer): Promise<string> {
+export async function createAndUpload(imageName: string, bytes: ArrayBuffer, contentType: string): Promise<string> {
   const res = await fetch(`${API}/images/`, {
     method: "POST",
     headers: headers({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       image_name: imageName,
+      // Adresa pro nahrání je podepsaná pro tento typ – PUT musí poslat stejný Content-Type.
+      content_type: contentType,
       enhancement_style: "natural",
       vertical_correction: true,
       lens_correction: true,
@@ -45,7 +47,7 @@ export async function createAndUpload(imageName: string, bytes: ArrayBuffer): Pr
 
   const put = await fetch(uploadUrl, {
     method: "PUT",
-    headers: headers({ "Content-Type": "application/octet-stream" }),
+    headers: { "Content-Type": contentType },
     body: bytes,
     cache: "no-store",
   });

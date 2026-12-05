@@ -30,7 +30,8 @@ export async function startEnhance(mediaId: string): Promise<StartResult> {
   try {
     const { data: blob, error: dlError } = await supabase.storage.from("media").download(job.storage_path);
     if (dlError || !blob) throw new Error("Originál se nepodařilo načíst.");
-    const providerId = await createAndUpload(job.file_name, await blob.arrayBuffer());
+    const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+    const providerId = await createAndUpload(job.file_name, await blob.arrayBuffer(), type);
     await supabase.rpc("job_set_provider_ref", { p_job: job.job_id, p_ref: providerId });
   } catch (e) {
     console.error("startEnhance", e);
