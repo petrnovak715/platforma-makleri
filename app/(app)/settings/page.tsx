@@ -6,7 +6,7 @@ import { changePassword, updateOrganization, updateProfile } from "./actions";
 
 export const metadata = { title: "Nastavení" };
 
-const roleLabel = { owner: "Vlastník účtu", team_lead: "Vedoucí týmu", agent: "Makléř" } as const;
+const roleLabel = { owner: "Vlastník účtu", team_lead: "Vedoucí týmu", agent: "Člen týmu" } as const;
 
 export default async function SettingsPage() {
   const session = await requireSession();
@@ -30,7 +30,7 @@ export default async function SettingsPage() {
         />
 
         <SettingsForm
-          title={session.orgType === "agency" ? "Realitní kancelář" : "Název účtu"}
+          title={session.orgType === "agency" ? "Firma nebo kancelář" : "Název účtu"}
           description={session.role === "owner" ? undefined : "Měnit může jen vlastník účtu."}
           action={updateOrganization}
           submitLabel="Uložit"

@@ -21,20 +21,17 @@ const registerSchema = z
     fullName: z.string().trim().min(2, "Zadejte jméno a příjmení."),
     email: z.string().trim().email("Zadejte platný e-mail."),
     password: z.string().min(8, "Heslo musí mít aspoň 8 znaků."),
-    accountType: z.enum(["solo", "agency"]),
     orgName: z.string().trim().max(120).optional(),
     terms: z.literal("on", { errorMap: () => ({ message: "Je potřeba souhlasit s podmínkami." }) }),
-  })
-  .refine((d) => d.accountType === "solo" || (d.orgName && d.orgName.length > 0), {
-    message: "Zadejte název realitní kanceláře.",
-    path: ["orgName"],
   });
 
 export async function register(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const { fullName, email, password, accountType, orgName } = parsed.data;
+  const { fullName, email, password, orgName } = parsed.data;
+  // Vyplněný název firmy = firemní účet (později pozvánky kolegů), jinak osobní účet.
+  const accountType = orgName ? "agency" : "solo";
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,

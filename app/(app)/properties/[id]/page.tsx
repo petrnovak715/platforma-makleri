@@ -54,7 +54,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     ["Dispozice", p.disposition ?? "—"],
     ["Plocha", p.area_m2 ? `${Number(p.area_m2).toLocaleString("cs-CZ")} m²` : "—"],
     ["Cena", formatPrice(p.price, p.currency)],
-    ["Makléř", (p.owner as { full_name: string | null } | null)?.full_name ?? "—"],
+    ["Založil", (p.owner as { full_name: string | null } | null)?.full_name ?? "—"],
     ["Upraveno", formatDate(p.updated_at)],
   ];
 

@@ -26,7 +26,7 @@ export default function LandingPage() {
 
       <main>
         <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-          <Badge tone="accent">Pro realitní makléře a kanceláře</Badge>
+          <Badge tone="accent">Pro makléře, kanceláře i majitele nemovitostí</Badge>
           <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
             Celá prezentace nemovitosti z jednoho telefonu.
           </h1>
@@ -70,7 +70,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted sm:px-6">© {new Date().getFullYear()} Platforma pro makléře</div>
+        <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted sm:px-6">© {new Date().getFullYear()} Platforma pro nemovitosti</div>
       </footer>
     </div>
   );

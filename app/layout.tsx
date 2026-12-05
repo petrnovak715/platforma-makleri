@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: { default: "Platforma pro makléře", template: "%s · Platforma pro makléře" },
+  title: { default: "Platforma pro nemovitosti", template: "%s · Platforma pro nemovitosti" },
   description: "Kompletní prezentace nemovitosti z mobilu: půdorysy, AI fotografie, videa a fotografové na jednom místě.",
 };
 
