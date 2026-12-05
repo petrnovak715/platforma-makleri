@@ -23,7 +23,7 @@ export interface PropertyRow {
 
 const statusTone = { draft: "neutral", active: "accent", sold: "ok", archived: "neutral" } as const;
 
-export function PropertyCard({ property: p, coverUrl }: { property: PropertyRow; coverUrl?: string }) {
+export function PropertyCard({ property: p, coverUrl }: { property: PropertyRow; coverUrl?: string | null }) {
   const facts = [PROPERTY_TYPES[p.type], p.disposition, p.area_m2 ? `${Number(p.area_m2).toLocaleString("cs-CZ")} m²` : null]
     .filter(Boolean)
     .join(" · ");
