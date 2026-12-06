@@ -17,7 +17,7 @@ const main = [
 // Moduly dalších etap – v menu viditelné, ale jasně označené a neklikací.
 const upcoming = [
   { label: "Půdorysy", icon: LayoutGrid, stage: 2 },
-  { label: "Videa", icon: Clapperboard, stage: 4 },
+  { label: "3D průlety", icon: Clapperboard, stage: 4 },
   { label: "Fotografové", icon: Users, stage: 5 },
 ];
 

@@ -9,6 +9,7 @@ import { MediaGallery, type GalleryItem } from "@/components/media-gallery";
 import { PhotoEnhancer, type EnhancedOutput } from "@/components/photo-enhancer";
 import { StagingPanel, type StagedOutput } from "@/components/staging-panel";
 import { decor8Configured } from "@/lib/decor8";
+import { VideoMaker, type SavedVideo, type VideoSource } from "@/components/video-maker";
 import { ShareManager, type ShareItem, type ShareRow } from "@/components/share-manager";
 import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
 import { ConfirmForm } from "@/components/confirm-form";
@@ -38,12 +39,12 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     .eq("property_id", id)
     .order("created_at", { ascending: false });
 
-  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }] = await Promise.all([
+  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }, { data: myProfile }] = await Promise.all([
     supabase
       .from("outputs")
       .select("id, kind, label_text, storage_path, base_storage_path, adjustments, source_asset_ids, created_at")
       .eq("property_id", id)
-      .in("kind", ["edited_photo", "staged_photo"])
+      .in("kind", ["edited_photo", "staged_photo", "promo_video"])
       .order("created_at", { ascending: false }),
     supabase.from("jobs").select("id, input").eq("property_id", id).eq("type", "photo_enhance").eq("status", "running"),
     supabase.from("org_credit_balance").select("balance").eq("org_id", p.org_id).maybeSingle(),
@@ -53,6 +54,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       .select("id, token, expires_at, revoked_at, view_count, media_ids, output_ids, created_at")
       .eq("property_id", id)
       .order("created_at", { ascending: false }),
+    supabase.from("profiles").select("full_name, phone").eq("id", session.userId).maybeSingle(),
   ]);
 
   const paths = [
@@ -98,7 +100,20 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     };
   });
   const stagingPrice = 2;
+  const enhancedBySource = new Map(enhanced.map((e) => [e.sourceId, e]));
+  const videoSources: VideoSource[] = [
+    ...[...photoItems].reverse().flatMap((i) => {
+      const e = enhancedBySource.get(i.id);
+      const url = e?.url ?? i.url;
+      return url ? [{ key: `m-${i.id}`, url, label: e ? `${i.file_name} (upraveno)` : i.file_name, mediaId: i.id, visualization: null, defaultOn: true }] : [];
+    }),
+    ...staged.flatMap((o) => (o.url ? [{ key: `s-${o.id}`, url: o.url, label: o.fileName, mediaId: null, visualization: o.label, defaultOn: false }] : [])),
+  ];
+  const savedVideos: SavedVideo[] = (outs ?? []).filter((o) => o.kind === "promo_video").map((o) => ({
+    id: o.id, url: urlByPath.get(o.storage_path) ?? null, visualization: Boolean(o.label_text), fileName: "prohlidka" + (o.storage_path.endsWith(".mp4") ? ".mp4" : ".webm"),
+  }));
   const shareItems: ShareItem[] = [
+    ...savedVideos.filter((v) => v.url).map((v) => ({ id: v.id, kind: "output" as const, url: null, label: "Video prohlídka", isVideo: true, enhanced: false })),
     ...staged.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.label, isVideo: false, enhanced: false })),
     ...enhanced.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.fileName, isVideo: false, enhanced: true })),
     ...items
@@ -202,9 +217,25 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
             />
           </Card>
 
+          <Card>
+            <VideoMaker
+              propertyId={id}
+              orgId={p.org_id}
+              sources={videoSources}
+              saved={savedVideos}
+              defaults={{
+                title: p.title.slice(0, 60),
+                subtitle: [addressLine(p).replace("Adresa neuvedena", ""), p.price ? formatPrice(p.price, p.currency) : ""].filter(Boolean).join(" · ").slice(0, 60),
+                price: "",
+                name: myProfile?.full_name ?? session.fullName ?? "",
+                phone: myProfile?.phone ?? "",
+                org: session.orgName,
+              }}
+            />
+          </Card>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <ComingSoon title="Půdorys" stage={2} description="2D a 3D půdorys ze skenu LiDAR nebo z videa, s editorem a exportem do PDF." />
-            <ComingSoon title="Video z fotografií" stage={4} description="Reklamní video s logem kanceláře a vašimi kontakty." />
           </div>
         </div>
 
