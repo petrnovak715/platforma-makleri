@@ -11,6 +11,7 @@ import { StagingPanel, type StagedOutput } from "@/components/staging-panel";
 import { decor8Configured } from "@/lib/decor8";
 import { VideoMaker, type SavedVideo, type VideoSource } from "@/components/video-maker";
 import { AiClips, type ClipOutput } from "@/components/ai-clips";
+import { AiTour } from "@/components/ai-tour";
 import { runwayConfigured } from "@/lib/runway";
 import { ShareManager, type ShareItem, type ShareRow } from "@/components/share-manager";
 import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
@@ -221,6 +222,25 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
               balance={bal?.balance ?? 0}
               price={stagingPrice}
               configured={decor8Configured()}
+            />
+          </Card>
+
+          <Card>
+            <AiTour
+              propertyId={id}
+              orgId={p.org_id}
+              photos={[...photoItems].reverse().map((i) => ({ id: i.id, file_name: i.file_name, url: i.url }))}
+              clips={clips}
+              balance={bal?.balance ?? 0}
+              price={5}
+              configured={runwayConfigured()}
+              defaults={{
+                title: p.title.slice(0, 60),
+                subtitle: [addressLine(p).replace("Adresa neuvedena", ""), p.price ? formatPrice(p.price, p.currency) : ""].filter(Boolean).join(" · ").slice(0, 80),
+                name: myProfile?.full_name ?? session.fullName ?? "",
+                phone: myProfile?.phone ?? "",
+                org: session.orgName,
+              }}
             />
           </Card>
 

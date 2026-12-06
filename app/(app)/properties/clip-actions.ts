@@ -34,7 +34,7 @@ export async function startClip(mediaId: string, mode: string, vertical: boolean
   return { jobId: job.job_id };
 }
 
-export async function checkClip(jobId: string): Promise<{ status: "running" | "succeeded" | "failed"; error?: string }> {
+export async function checkClip(jobId: string): Promise<{ status: "running" | "succeeded" | "failed"; error?: string; outputId?: string }> {
   await requireSession();
   const supabase = await createClient();
   const { data: job } = await supabase
@@ -43,7 +43,9 @@ export async function checkClip(jobId: string): Promise<{ status: "running" | "s
     .eq("id", jobId)
     .maybeSingle();
   if (!job) return { status: "failed", error: "Úloha nenalezena." };
-  if (job.status === "succeeded") return { status: "succeeded" };
+  if (job.status === "succeeded") {
+    return { status: "succeeded", outputId: (job.result as { output_id?: string } | null)?.output_id };
+  }
   if (job.status !== "running") return { status: "failed", error: job.error ?? undefined };
 
   const fail = async (msg: string) => {
@@ -67,13 +69,13 @@ export async function checkClip(jobId: string): Promise<{ status: "running" | "s
     const path = `${job.org_id}/${job.property_id}/${crypto.randomUUID()}-ai-klip.mp4`;
     const { error: upErr } = await supabase.storage.from("media").upload(path, await res.arrayBuffer(), { contentType: "video/mp4" });
     if (upErr) throw new Error(upErr.message);
-    const { error: finErr } = await supabase.rpc("finish_clip", { p_job: jobId, p_path: path });
+    const { data: outId, error: finErr } = await supabase.rpc("finish_clip", { p_job: jobId, p_path: path });
     if (finErr) {
       await supabase.storage.from("media").remove([path]);
-      return { status: finErr.message.includes("job_not_running") ? "succeeded" : "running" };
+      return { status: "running" };
     }
     revalidatePath(`/properties/${job.property_id}`);
-    return { status: "succeeded" };
+    return { status: "succeeded", outputId: outId as string };
   } catch (e) {
     console.error("checkClip", e);
     return { status: "running" };
