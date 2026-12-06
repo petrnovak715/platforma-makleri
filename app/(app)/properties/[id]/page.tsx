@@ -7,6 +7,8 @@ import { Badge, Button, ButtonLink, Card, ComingSoon } from "@/components/ui";
 import { MediaUploader } from "@/components/media-uploader";
 import { MediaGallery, type GalleryItem } from "@/components/media-gallery";
 import { PhotoEnhancer, type EnhancedOutput } from "@/components/photo-enhancer";
+import { StagingPanel, type StagedOutput } from "@/components/staging-panel";
+import { decor8Configured } from "@/lib/decor8";
 import { ShareManager, type ShareItem, type ShareRow } from "@/components/share-manager";
 import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
 import { ConfirmForm } from "@/components/confirm-form";
@@ -39,9 +41,9 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
   const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }] = await Promise.all([
     supabase
       .from("outputs")
-      .select("id, storage_path, base_storage_path, adjustments, source_asset_ids, created_at")
+      .select("id, kind, label_text, storage_path, base_storage_path, adjustments, source_asset_ids, created_at")
       .eq("property_id", id)
-      .eq("kind", "edited_photo")
+      .in("kind", ["edited_photo", "staged_photo"])
       .order("created_at", { ascending: false }),
     supabase.from("jobs").select("id, input").eq("property_id", id).eq("type", "photo_enhance").eq("status", "running"),
     supabase.from("org_credit_balance").select("balance").eq("org_id", p.org_id).maybeSingle(),
@@ -71,7 +73,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
   const photos = photoItems.length;
   const urlById = new Map(photoItems.map((i) => [i.id, i.url]));
   const nameById = new Map(photoItems.map((i) => [i.id, i.file_name]));
-  const enhanced: EnhancedOutput[] = (outs ?? []).map((o) => {
+  const enhanced: EnhancedOutput[] = (outs ?? []).filter((o) => o.kind === "edited_photo").map((o) => {
     const sourceId = ((o.source_asset_ids as string[] | null) ?? [])[0] ?? null;
     const base = (sourceId && nameById.get(sourceId)) || "foto";
     return {
@@ -84,7 +86,20 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       fileName: base.replace(/\.[^.]+$/, "") + "-upraveno.jpg",
     };
   });
+  const staged: StagedOutput[] = (outs ?? []).filter((o) => o.kind === "staged_photo").map((o) => {
+    const sourceId = ((o.source_asset_ids as string[] | null) ?? [])[0] ?? null;
+    const base = (sourceId && nameById.get(sourceId)) || "foto";
+    return {
+      id: o.id,
+      url: urlByPath.get(o.storage_path) ?? null,
+      beforeUrl: sourceId ? urlById.get(sourceId) ?? null : null,
+      label: o.label_text ?? "Vizualizace",
+      fileName: base.replace(/\.[^.]+$/, "") + "-vizualizace.jpg",
+    };
+  });
+  const stagingPrice = 2;
   const shareItems: ShareItem[] = [
+    ...staged.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.label, isVideo: false, enhanced: false })),
     ...enhanced.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.fileName, isVideo: false, enhanced: true })),
     ...items
       .filter((i) => i.kind === "photo" || i.kind === "video")
@@ -176,9 +191,19 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
             />
           </Card>
 
+          <Card>
+            <StagingPanel
+              propertyId={id}
+              photos={photoItems.map((i) => ({ id: i.id, file_name: i.file_name, url: i.url }))}
+              outputs={staged}
+              balance={bal?.balance ?? 0}
+              price={stagingPrice}
+              configured={decor8Configured()}
+            />
+          </Card>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <ComingSoon title="Půdorys" stage={2} description="2D a 3D půdorys ze skenu LiDAR nebo z videa, s editorem a exportem do PDF." />
-            <ComingSoon title="Virtual staging" stage={3} description="Vybavení prázdných místností, vždy viditelně označené jako vizualizace." />
             <ComingSoon title="Video z fotografií" stage={4} description="Reklamní video s logem kanceláře a vašimi kontakty." />
           </div>
         </div>

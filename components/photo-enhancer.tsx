@@ -253,7 +253,7 @@ export function PhotoEnhancer({
 }
 
 /** Porovnání před/po – posuvník odkrývá originál zleva. */
-function BeforeAfter({ before, after }: { before: string | null; after: string | null }) {
+export function BeforeAfter({ before, after }: { before: string | null; after: string | null }) {
   const [pos, setPos] = useState(50);
   if (!after) return <div className="aspect-[4/3] rounded-[var(--radius-control)] bg-line/50" />;
   return (

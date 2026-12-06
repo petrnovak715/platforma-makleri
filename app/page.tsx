@@ -6,7 +6,7 @@ const modules = [
   { icon: Building2, title: "Správa nemovitostí", text: "Každá nemovitost má vlastní pracovní prostor s fotkami, videi a výstupy.", ready: true },
   { icon: LayoutGrid, title: "Půdorysy z mobilu", text: "2D a 3D půdorys ze skenu LiDAR nebo z běžného videa, s editorem.", ready: false },
   { icon: Camera, title: "AI úprava fotografií", text: "Světlo, barvy a perspektiva připravené pro inzerci – bez klamání.", ready: true },
-  { icon: Sofa, title: "Virtual staging", text: "Vybavení prázdných místností, vždy označené jako vizualizace.", ready: false },
+  { icon: Sofa, title: "Virtual staging", text: "Vybavení prázdných místností, vždy označené jako vizualizace.", ready: true },
   { icon: Clapperboard, title: "Videa a 3D průlety", text: "Reklamní video z fotek s logem a kontakty, průlety 3D modelem.", ready: false },
   { icon: Users, title: "Fotografové a kameramani", text: "Objednání profesionála s termínem, platbou a předáním přímo do nemovitosti.", ready: false },
 ];
