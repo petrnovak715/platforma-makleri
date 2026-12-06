@@ -10,6 +10,8 @@ import { PhotoEnhancer, type EnhancedOutput } from "@/components/photo-enhancer"
 import { StagingPanel, type StagedOutput } from "@/components/staging-panel";
 import { decor8Configured } from "@/lib/decor8";
 import { VideoMaker, type SavedVideo, type VideoSource } from "@/components/video-maker";
+import { AiClips, type ClipOutput } from "@/components/ai-clips";
+import { runwayConfigured } from "@/lib/runway";
 import { ShareManager, type ShareItem, type ShareRow } from "@/components/share-manager";
 import { autoenhanceConfigured, autoenhanceDevMode } from "@/lib/autoenhance";
 import { ConfirmForm } from "@/components/confirm-form";
@@ -39,12 +41,12 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     .eq("property_id", id)
     .order("created_at", { ascending: false });
 
-  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }, { data: myProfile }] = await Promise.all([
+  const [{ data: outs }, { data: jobs }, { data: bal }, { data: rule }, { data: shareRows }, { data: myProfile }, { data: clipJobs }] = await Promise.all([
     supabase
       .from("outputs")
       .select("id, kind, label_text, storage_path, base_storage_path, adjustments, source_asset_ids, created_at")
       .eq("property_id", id)
-      .in("kind", ["edited_photo", "staged_photo", "promo_video"])
+      .in("kind", ["edited_photo", "staged_photo", "promo_video", "ai_clip"])
       .order("created_at", { ascending: false }),
     supabase.from("jobs").select("id, input").eq("property_id", id).eq("type", "photo_enhance").eq("status", "running"),
     supabase.from("org_credit_balance").select("balance").eq("org_id", p.org_id).maybeSingle(),
@@ -55,6 +57,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
       .eq("property_id", id)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("full_name, phone").eq("id", session.userId).maybeSingle(),
+    supabase.from("jobs").select("id").eq("property_id", id).eq("type", "ai_clip").eq("status", "running"),
   ]);
 
   const paths = [
@@ -100,6 +103,9 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     };
   });
   const stagingPrice = 2;
+  const clips: ClipOutput[] = (outs ?? []).filter((o) => o.kind === "ai_clip").map((o) => ({
+    id: o.id, url: urlByPath.get(o.storage_path) ?? null, label: o.label_text ?? "Vizualizace",
+  }));
   const enhancedBySource = new Map(enhanced.map((e) => [e.sourceId, e]));
   const videoSources: VideoSource[] = [
     ...[...photoItems].reverse().flatMap((i) => {
@@ -113,6 +119,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
     id: o.id, url: urlByPath.get(o.storage_path) ?? null, visualization: Boolean(o.label_text), fileName: "prohlidka" + (o.storage_path.endsWith(".mp4") ? ".mp4" : ".webm"),
   }));
   const shareItems: ShareItem[] = [
+    ...clips.filter((c) => c.url).map((c) => ({ id: c.id, kind: "output" as const, url: null, label: c.label, isVideo: true, enhanced: false })),
     ...savedVideos.filter((v) => v.url).map((v) => ({ id: v.id, kind: "output" as const, url: null, label: "Video prohlídka", isVideo: true, enhanced: false })),
     ...staged.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.label, isVideo: false, enhanced: false })),
     ...enhanced.map((o) => ({ id: o.id, kind: "output" as const, url: o.url, label: o.fileName, isVideo: false, enhanced: true })),
@@ -214,6 +221,18 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
               balance={bal?.balance ?? 0}
               price={stagingPrice}
               configured={decor8Configured()}
+            />
+          </Card>
+
+          <Card>
+            <AiClips
+              propertyId={id}
+              photos={photoItems.map((i) => ({ id: i.id, file_name: i.file_name, url: i.url }))}
+              outputs={clips}
+              runningJobs={clipJobs ?? []}
+              balance={bal?.balance ?? 0}
+              price={5}
+              configured={runwayConfigured()}
             />
           </Card>
 
